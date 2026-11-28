@@ -67,7 +67,7 @@ rsyncs to `/var/www/unhost`, tests and reloads nginx, and restarts signaling whe
 
 ## Policy and limits
 
-- Wisp: TCP only to ports 80, 443, 22, 9418; no UDP; no private, loopback or link-local destinations
+- Wisp: TCP only to ports 80 and 443 (git over https works; ssh and git:// from guests do not); no UDP; no private, loopback or link-local destinations
   (checked on the resolved IP); per WebSocket connection, at most 32 streams to one host and 256 in all.
   nginx accepts its WebSocket only with your page's Origin, which stops other web pages but not
   scripts: it is a public proxy on the server's IP within that policy.

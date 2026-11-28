@@ -1,5 +1,5 @@
 {
-  "port_whitelist": [80, 443, 22, 9418],
+  "port_whitelist": [80, 443],
   "allow_udp_streams": false,
   "allow_private_ips": false,
   "allow_loopback_ips": false,
