@@ -33,4 +33,5 @@ fi
 # One session for everyone who joins (Flok's front page would give each visitor a new one).
 # Kept on this machine's disk, so a re-hosted jam keeps its session name.
 [ -s "$dir/.session" ] || echo "jam-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')" > "$dir/.session"
-share "$FLOK_PORT" flok "/s/$(cat "$dir/.session")"
+# targets: the panes a new session starts with (Flok reads them from the link's hash).
+share "$FLOK_PORT" flok "/s/$(cat "$dir/.session")#targets=strudel,hydra"

@@ -4,12 +4,14 @@
 
 ## Host a Flok jam (from any computer with a modern browser)
 
-1. Open https://unhost.tim.fish/?host=flok in Chrome, Edge, Firefox or Safari.
+1. Open https://unhost.tim.fish/?host=flok in a desktop browser (tested in Chrome; Edge, Firefox and Safari
+   are supported by the underlying unkernel but not yet tested with hosting).
    (Or open https://unhost.tim.fish/ and type `host flok` in its terminal: the link does exactly that.)
 2. Wait for the terminal to print "Hosting flok from this browser tab" and a join link
    (https://unhost.tim.fish/?join=...). The first time takes about a minute and a half (it downloads
-   Node and Flok into the machine's disk, which is kept in the browser); later starts take seconds.
-3. Send the join link to the others. Flok also opens for you in the page's Browser window.
+   Node and Flok into the machine's disk, which is kept in the browser); later starts take under a minute.
+3. Send the join link to the others. Flok also opens for you in the page's Browser window, in the same
+   session the others join, with a Strudel and a Hydra pane (Ctrl+Enter evaluates for everyone).
 4. Keep the tab open: the jam lives in it. `host stop 3000` stops sharing.
 
 ## Join a jam
@@ -21,8 +23,10 @@ connections (there is no relay); try another network if it says it cannot connec
 ## What else can be hosted
 
 In the terminal, `host` lists the options. `host share PORT NAME [PATH]` shares any server you start
-yourself on PORT (e.g. `python3 -m http.server 8000 &` then `host share 8000 files`); PATH is the
-page everyone opens (default /).
+yourself on PORT, e.g.
+`node -e 'require("http").createServer((q,r)=>r.end("hello")).listen(8000)' &` then
+`host share 8000 hello`; PATH is the page everyone opens (default /). When several servers are shared,
+the join page shows a tab for each.
 Each option is a recipe file: https://unhost.tim.fish/host/index.txt lists them.
 
 ## Run your own copy of the site

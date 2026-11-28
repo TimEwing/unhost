@@ -70,7 +70,7 @@ export const currentJoinUrl = (): string | null => (room ? joinUrl(room) : null)
 export async function addShare(port: number, label: string, path = "/"): Promise<string> {
 	if (!(port > 0 && port < 65536)) throw new Error(`not a port: ${port}`);
 	if (!/^[\w.-]{1,32}$/.test(label)) throw new Error(`a label is 1-32 letters, digits, '.', '_' or '-': ${label}`);
-	if (!/^\/[\w./~%-]{0,200}$/.test(path)) throw new Error(`not a path: ${path}`);
+	if (!/^\/[\w./~%?#=&,+-]{0,200}$/.test(path)) throw new Error(`not a path: ${path}`);
 	shares.set(port, { port, label, path });
 	broadcastInfo();
 	onChange();

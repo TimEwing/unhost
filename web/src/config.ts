@@ -207,7 +207,7 @@ export const DEFAULT_ROUTES: Readonly<Record<string, string>> = Object.freeze({
 });
 
 /** The project's source, linked from About and the boot notes. */
-export const REPO = "https://github.com/TimEwing/unhost"; // unhost: the fork (upstream: github.com/pithings/unkernel)
+export const REPO = "https://github.com/TimEwing/unhost/tree/unhost"; // unhost: the fork's branch (upstream: github.com/pithings/unkernel)
 
 /** The data disk sizes Settings offers, in GiB; the first is the default (the template's size). */
 export const DATA_SIZES: readonly number[] = [4, 8, 16, 32, 64];

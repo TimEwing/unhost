@@ -29,8 +29,9 @@ say() { printf '\033[1m%s\033[0m\n' "$*"; }
 
 share() {
 	port=$1 name=$2 path=${3:-/}
-	set -- $(page share "$port" "$name" "$path")
-	url=$1
+	out=$(page share "$port" "$name" "$path") || exit 1
+	url=${out%% *}
+	case "$url" in https://*) ;; *) echo "host: the page gave no join link (got: $out)" >&2; exit 1 ;; esac
 	echo
 	say "Hosting $name from this browser tab."
 	echo "  Join link (send it to the others):"
