@@ -6,7 +6,8 @@
 #
 #   host                  list what can be hosted
 #   host <name>           start it and print the join link (e.g. host flok)
-#   host share PORT NAME  share a server you started yourself on PORT
+#   host share PORT NAME [PATH]  share a server you started yourself on PORT
+#                         (PATH: the page everyone opens, default /)
 #   host stop PORT        stop sharing PORT
 #   host status           what is shared, and the link
 set -e
@@ -27,8 +28,8 @@ page() {
 say() { printf '\033[1m%s\033[0m\n' "$*"; }
 
 share() {
-	port=$1 name=$2
-	set -- $(page share "$port" "$name")
+	port=$1 name=$2 path=${3:-/}
+	set -- $(page share "$port" "$name" "$path")
 	url=$1
 	echo
 	say "Hosting $name from this browser tab."
@@ -42,14 +43,14 @@ cmd="${1:-list}"
 case "$cmd" in
 	list|-h|--help|help)
 		echo "usage: host <name>   start <name> in this machine and print a link others can join"
-		echo "       host share PORT NAME | host stop PORT | host status"
+		echo "       host share PORT NAME [PATH] | host stop PORT | host status"
 		echo
 		echo "available:"
 		fetch "$BASE/index.txt" | sed 's/^/  /' || echo "  (could not reach $BASE/index.txt)"
 		;;
 	share)
 		[ -n "$2" ] || { echo "usage: host share PORT NAME" >&2; exit 2; }
-		share "$2" "${3:-app}"
+		share "$2" "${3:-app}" "${4:-/}"
 		;;
 	stop|unshare)
 		[ -n "$2" ] || { echo "usage: host stop PORT" >&2; exit 2; }
@@ -61,7 +62,7 @@ case "$cmd" in
 	*)
 		case "$cmd" in *[!a-z0-9-]*) echo "host: not a name: $cmd" >&2; exit 2 ;; esac
 		recipe=$(fetch "$BASE/$cmd.sh") || { echo "host: nothing called '$cmd' to host (try: host list)" >&2; exit 1; }
-		# A recipe starts its server and ends with: share PORT NAME
+		# A recipe starts its server and ends with: share PORT NAME [PATH]
 		export ORIGIN BASE
 		eval "$recipe"
 		;;

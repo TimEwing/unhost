@@ -18,7 +18,8 @@ if ! up; then
 		fetch "$BASE/flok/flok-web-$FLOK_VERSION.tgz" | tar -xz -C "$dir"
 		echo "$FLOK_VERSION" > "$dir/.version"
 	fi
-	node --version >/dev/null 2>&1 || { say "Installing Node (first time only, about a minute)..."; node --version >/dev/null; }
+	command -v node >/dev/null 2>&1 && [ -d "$HOME/.local/share/node" ] || say "Installing Node (first time only, about a minute)..."
+	node --version >/dev/null
 	say "Starting Flok..."
 	cd "$dir"
 	setsid node node_modules/flok-web/bin/flok-web.js -H 127.0.0.1 -P "$FLOK_PORT" > "$dir/flok.log" 2>&1 < /dev/null &
@@ -29,4 +30,7 @@ if ! up; then
 		sleep 1
 	done
 fi
-share "$FLOK_PORT" flok
+# One session for everyone who joins (Flok's front page would give each visitor a new one).
+# Kept on this machine's disk, so a re-hosted jam keeps its session name.
+[ -s "$dir/.session" ] || echo "jam-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')" > "$dir/.session"
+share "$FLOK_PORT" flok "/s/$(cat "$dir/.session")"

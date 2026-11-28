@@ -3,7 +3,7 @@
 //
 // - Once user space runs, the page writes the guest's `host` command
 //   (/host/host.sh on this origin, with the origin filled in) to
-//   /usr/local/bin/host (or ~/.local/bin/host without sudo). Recipes are
+//   ~/.local/bin/host (on the guest's PATH). Recipes are
 //   fetched by it at run time from /host/<name>.sh, so a new host option is
 //   one more file in web/public/host/ (and a line in its index.txt).
 // - ?host=<name> types `host <name>` into the first terminal once that is
@@ -20,6 +20,8 @@ interface ExecVm extends HostVm {
 interface Ui { toast(msg: string, o?: { action?: string; run?: () => void; ms?: number }): number; hostLog(line: string): void }
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,31}$/;
+/** ?host=<name>, read when this module loads: the page tidies its URL during boot, before the guest is up. */
+const HOST_PARAM = new URLSearchParams(location.search).get("host");
 const text = (b: string | Uint8Array) => (typeof b === "string" ? b : new TextDecoder().decode(b));
 
 /** The banner line under "Apps" (boot.ts notes()). */
@@ -27,8 +29,8 @@ export const HOST_NOTE = "type host flok to host a Flok jam others can join";
 
 export function unhostAttach(vm: HostVm | null, ui?: Ui): void {
 	attachHost(vm);
-	if (ui) setShareHandler((port) => {
-		openPreview(port);
+	if (ui) setShareHandler((port, path) => {
+		openPreview(port, path);
 		const url = currentJoinUrl();
 		if (!url) return;
 		ui.hostLog(`[unhost] sharing guest port ${port}: ${url}`);
@@ -44,15 +46,16 @@ export async function unhostGuestReady(vm: ExecVm, ui: Ui): Promise<void> {
 		const res = await fetch("/host/host.sh", { cache: "no-cache" });
 		if (!res.ok) throw new Error(`/host/host.sh: ${res.status}`);
 		const script = (await res.text()).replaceAll("__UNHOST_ORIGIN__", location.origin);
-		const install = 'printf "%s" "$1" > /tmp/.unhost-host && chmod 755 /tmp/.unhost-host && ' +
-			'{ sudo -n install -m 755 /tmp/.unhost-host /usr/local/bin/host 2>/dev/null || { mkdir -p "$HOME/.local/bin" && install -m 755 /tmp/.unhost-host "$HOME/.local/bin/host"; }; }; rm -f /tmp/.unhost-host';
+		// ~/.local/bin is on the guest's PATH (the kw shims install there too). Not sudo: its first run reads
+		// its files lazily from the distro image and can take long enough that ?host= seemed to do nothing.
+		const install = 'mkdir -p "$HOME/.local/bin" && printf "%s" "$1" > "$HOME/.local/bin/host" && chmod 755 "$HOME/.local/bin/host"';
 		const r = await vm.exec("/bin/sh", ["-c", install, "sh", script]);
 		if (r.exitCode !== 0) throw new Error(text(r.stderr).trim() || `exit ${r.exitCode}`);
 	} catch (e) {
 		ui.hostLog(`[unhost] could not install the host command: ${(e as Error).message}`);
 		return;
 	}
-	const want = new URLSearchParams(location.search).get("host");
+	const want = HOST_PARAM;
 	if (want && NAME.test(want)) {
 		const term = (KW as unknown as { term?: { send(s: string): void } }).term;
 		term?.send(`host ${want}\r`);

@@ -120,7 +120,7 @@ export async function runJoin(room: string): Promise<void> {
 		const frame = document.createElement("iframe");
 		frame.id = "uh-frame";
 		frame.allow = "autoplay; microphone; midi; fullscreen; clipboard-read; clipboard-write";
-		frame.src = previewUrl(s.port);
+		frame.src = previewUrl(s.port, s.path || "/");
 		document.body.append(frame);
 	};
 

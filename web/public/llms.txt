@@ -7,8 +7,8 @@
 1. Open https://unhost.tim.fish/?host=flok in Chrome, Edge, Firefox or Safari.
    (Or open https://unhost.tim.fish/ and type `host flok` in its terminal: the link does exactly that.)
 2. Wait for the terminal to print "Hosting flok from this browser tab" and a join link
-   (https://unhost.tim.fish/?join=...). The first time takes a few minutes (it downloads Node and Flok
-   into the machine's disk, which is kept in the browser); later starts take seconds.
+   (https://unhost.tim.fish/?join=...). The first time takes about a minute and a half (it downloads
+   Node and Flok into the machine's disk, which is kept in the browser); later starts take seconds.
 3. Send the join link to the others. Flok also opens for you in the page's Browser window.
 4. Keep the tab open: the jam lives in it. `host stop 3000` stops sharing.
 
@@ -20,15 +20,17 @@ connections (there is no relay); try another network if it says it cannot connec
 
 ## What else can be hosted
 
-In the terminal, `host` lists the options. `host share PORT NAME` shares any server you start
-yourself on PORT (e.g. `python3 -m http.server 8000 &` then `host share 8000 files`).
+In the terminal, `host` lists the options. `host share PORT NAME [PATH]` shares any server you start
+yourself on PORT (e.g. `python3 -m http.server 8000 &` then `host share 8000 files`); PATH is the
+page everyone opens (default /).
 Each option is a recipe file: https://unhost.tim.fish/host/index.txt lists them.
 
 ## Run your own copy of the site
 
 - Source: `git clone https://unhost.tim.fish/unhost.git` (mirror: https://github.com/TimEwing/unhost, branch `unhost`).
-- deploy/README.md in the source explains hosting it: a static build plus a Wisp proxy and a small
-  signaling server behind nginx (deploy/deploy.sh does the build and upload).
+- deploy/README.md in the source is the full guide: a static build (deploy/deploy.sh, run on your
+  computer with Node 24) uploaded to a server with nginx, plus two small services next to it, a Wisp
+  proxy (the guests' internet) and a WebRTC signaling server (deploy/signal/), with one-time setup steps.
 - To add a host option: add web/public/host/<name>.sh (a recipe that starts a server and ends with
   `share PORT NAME`) and a line in web/public/host/index.txt, then deploy.
 

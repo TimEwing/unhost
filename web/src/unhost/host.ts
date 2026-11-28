@@ -10,7 +10,7 @@
 // link stays the same across reloads and nobody else can take the room over.
 //
 // The guest asks over vsock port CONTROL_PORT, one line per connection:
-//   share <port> <label>  -> "ok <join url> <preview path>"
+//   share <port> <label> [path]  -> "ok <join url>" (path: what everyone opens, default /)
 //   unshare <port>        -> "ok"
 //   status                -> "ok <join url or -> <port>:<label>..."
 // and gets "err <message>" when that fails.
@@ -32,7 +32,8 @@ export interface HostVm {
 	vsock?: { listen(port: number): VsockListener };
 }
 
-export interface Share { port: number; label: string }
+/** A shared guest port, its name, and the path everyone opens (e.g. one Flok session, so all join the same one). */
+export interface Share { port: number; label: string; path: string }
 
 interface Peer { pc: RTCPeerConnection; channels: number; ctl: RTCDataChannel | null }
 
@@ -66,10 +67,11 @@ export const joinUrl = (r: string): string => `${location.origin}/?join=${r}`;
 export const currentJoinUrl = (): string | null => (room ? joinUrl(room) : null);
 
 /** Share a guest port; resolves to the join link once the signaling server gave the room. */
-export async function addShare(port: number, label: string): Promise<string> {
+export async function addShare(port: number, label: string, path = "/"): Promise<string> {
 	if (!(port > 0 && port < 65536)) throw new Error(`not a port: ${port}`);
 	if (!/^[\w.-]{1,32}$/.test(label)) throw new Error(`a label is 1-32 letters, digits, '.', '_' or '-': ${label}`);
-	shares.set(port, { port, label });
+	if (!/^\/[\w./~%-]{0,200}$/.test(path)) throw new Error(`not a path: ${path}`);
+	shares.set(port, { port, label, path });
 	broadcastInfo();
 	onChange();
 	try {
@@ -233,9 +235,9 @@ async function answer(conn: VsockConnection): Promise<void> {
 	try {
 		const [cmd, ...args] = (await readLine(conn)).split(/\s+/);
 		if (cmd === "share") {
-			const url = await addShare(Number(args[0]), args[1] || "app");
-			reply = `ok ${url} /vm/-/${args[0]}/`;
-			onShareFromGuest(Number(args[0]));
+			const url = await addShare(Number(args[0]), args[1] || "app", args[2] || "/");
+			reply = `ok ${url}`;
+			onShareFromGuest(Number(args[0]), args[2] || "/");
 		} else if (cmd === "unshare") {
 			removeShare(Number(args[0]));
 			reply = "ok";
@@ -251,5 +253,5 @@ async function answer(conn: VsockConnection): Promise<void> {
 }
 
 /** boot.ts sets this: what the page does when the guest shares a port (open its preview, say the link). */
-let onShareFromGuest: (port: number) => void = () => {};
-export function setShareHandler(fn: (port: number) => void): void { onShareFromGuest = fn; }
+let onShareFromGuest: (port: number, path: string) => void = () => {};
+export function setShareHandler(fn: (port: number, path: string) => void): void { onShareFromGuest = fn; }
