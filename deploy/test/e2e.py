@@ -185,7 +185,8 @@ async def main():
             tabs = await wait(lambda: b.ev("document.querySelectorAll('#uh-tabs button').length"), 20)
             if tabs:
                 await b.ev("[...document.querySelectorAll('#uh-tabs button')].find(x => x.textContent === 'hello')?.click() || true")
-            hello = await wait(lambda: b.frame("d.body && d.body.innerText.includes('hello from the host')"), 30)
+            # 60 s: with Hydra and Strudel running in every joiner, the first load of a new port can take ~35 s here
+            hello = await wait(lambda: b.frame("d.body && d.body.innerText.includes('hello from the host')"), 60)
             report("share", bool(tabs and tabs >= 2 and hello), f"tabs in B: {tabs}; hello shown: {bool(hello)}; host said: {(out or '').strip()[-160:]!r}")
     finally:
         for p in procs:
