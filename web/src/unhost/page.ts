@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 // unhost: what boot.ts calls. Keeps the fork's changes to boot.ts to a few
 // lines (merges from upstream stay easy).
 //

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 // unhost: the joining side (/?join=<room>). No kernel boots here: this page
 // connects to the host's browser over WebRTC (signal.ts, then one data
 // channel per guest connection, channel.ts) and hands the guest preview
@@ -29,6 +30,10 @@ const css = `
 	#uh-dot.ok { background: #3ecf8e; } #uh-dot.bad { background: #ff6166; }
 	#uh-frame { position: fixed; inset: 34px 0 0 0; width: 100%; height: calc(100% - 34px); border: 0; background: #000; }
 	#uh-msg { max-width: 36rem; margin: 22vh auto 0; padding: 0 1.5rem; }
+	#uh-load { color: #f0c36a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #uh-load.ready { color: #3ecf8e; }
+	#uh-strip { position: fixed; top: 33px; left: 0; right: 0; height: 2px; z-index: 3; overflow: hidden; }
+	#uh-strip::after { content: ""; position: absolute; inset: 0 auto 0 -40%; width: 40%; background: #f0c36a; animation: uh-slide 1.2s linear infinite; }
+	@keyframes uh-slide { to { left: 100%; } }
 	#uh-msg h1 { font-size: 1.3rem; font-weight: 600; margin: 0 0 .5rem; } #uh-msg p { color: #b8b8c0; }
 `;
 
@@ -39,7 +44,7 @@ export async function runJoin(room: string): Promise<void> {
 	document.head.append(style);
 	document.getElementById("root")?.remove();
 	const hostOwn = `${location.origin}/?host=flok`;
-	document.body.innerHTML = `<div id="uh-bar"><span id="uh-dot"></span><b>unhost</b><span class="dim" id="uh-status">connecting to the host…</span><span id="uh-tabs"></span>` +
+	document.body.innerHTML = `<div id="uh-bar"><span id="uh-dot"></span><b>unhost</b><span class="dim" id="uh-status">connecting to the host…</span><span id="uh-load"></span><span id="uh-tabs"></span>` +
 		`<a href="${hostOwn}" target="_blank" rel="noopener">Host your own jam ↗</a></div>` +
 		`<div id="uh-msg"><h1>Joining a session hosted in someone's browser</h1><p id="uh-detail">Finding the host…</p></div>`;
 	const $ = (id: string) => document.getElementById(id)!;
@@ -144,6 +149,7 @@ export async function runJoin(room: string): Promise<void> {
 		frame.allow = "autoplay; microphone; midi; fullscreen; clipboard-read; clipboard-write";
 		frame.src = previewUrl(s.port, s.path || "/");
 		document.body.append(frame);
+		watchTargets(frame);
 	};
 
 	try {
@@ -153,4 +159,60 @@ export async function runJoin(room: string): Promise<void> {
 		return;
 	}
 	sig.send({ t: "join", room });
+}
+
+/**
+ * Flok's targets (Strudel, Hydra, ...) each load in an iframe inside the shared page, and here their
+ * code arrives through the host's browser, so they take a while; code evaluated before then fails
+ * ("sound not found"). Say what is still loading in the bar, with a strip under it, until each is
+ * usable: Strudel once its sound list exists and stopped growing, others once their frame loaded
+ * and drew a canvas. A page that is not Flok shows nothing here.
+ */
+function watchTargets(frame: HTMLIFrameElement): void {
+	const label = document.getElementById("uh-load")!;
+	const strip = Object.assign(document.createElement("div"), { id: "uh-strip" });
+	document.body.append(strip);
+	const t0 = Date.now();
+	const sounds = new Map<string, { n: number; since: number }>();
+	const STABLE_MS = 3000;
+	const tick = () => {
+		if (!frame.isConnected) { strip.remove(); return; }
+		let nested: HTMLIFrameElement[] = [];
+		try { nested = [...(frame.contentDocument?.querySelectorAll("iframe") ?? [])]; } catch { /* not ours */ }
+		const targets = nested.map((f) => {
+			const name = /\/frames\/([\w-]+)/.exec(f.getAttribute("src") ?? "")?.[1] ?? "target";
+			let ready = false, note = "";
+			try {
+				const w = f.contentWindow as (Window & { soundMap?: { get(): Record<string, unknown> } }) | null;
+				const doc = f.contentDocument;
+				if (name === "strudel") {
+					const n = w?.soundMap?.get ? Object.keys(w.soundMap.get()).length : 0;
+					const prev = sounds.get(name);
+					if (!prev || prev.n !== n) sounds.set(name, { n, since: Date.now() });
+					ready = n > 0 && Date.now() - sounds.get(name)!.since >= STABLE_MS;
+					note = n ? `${n} sounds` : "";
+				} else ready = doc?.readyState === "complete" && !!doc.querySelector("canvas");
+			} catch { /* a frame between navigations */ }
+			return { name, ready, note };
+		});
+		if (!targets.length) {
+			// Flok's page itself still loading, or a page without targets: say nothing after a while.
+			if (Date.now() - t0 > 60_000) { strip.remove(); label.textContent = ""; return; }
+			label.textContent = `loading… ${Math.round((Date.now() - t0) / 1000)}s`;
+			setTimeout(tick, 1000);
+			return;
+		}
+		const all = targets.every((t) => t.ready);
+		const parts = targets.map((t) => `${t.name}${t.note ? ` (${t.note})` : ""}${t.ready ? "" : "…"}`);
+		if (all) {
+			label.className = "ready";
+			label.textContent = `ready: ${parts.join(", ")} · evaluate with Ctrl+Enter`;
+			strip.remove();
+			return;
+		}
+		label.className = "";
+		label.textContent = `loading ${parts.filter((_, i) => !targets[i]!.ready).join(", ")} · ${Math.round((Date.now() - t0) / 1000)}s · wait before evaluating`;
+		setTimeout(tick, 1000);
+	};
+	setTimeout(tick, 1000);
 }

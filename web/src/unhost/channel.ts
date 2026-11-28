@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 // unhost: a byte stream (the SDK's ByteDuplex, what vm.connect() returns)
 // over one RTCDataChannel, so a guest TCP connection can cross between two
 // browsers. One channel per connection, reliable and ordered.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 // unhost: the signaling client. Two browsers find each other through the
 // page origin's /signal/ (deploy/signal/server.mjs), which only relays the
 // WebRTC offer, answer and ICE candidates between a room's host and its

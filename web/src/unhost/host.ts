@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 // unhost: the hosting side. A guest server shared from this page (`host
 // flok` in the guest, which asks over vsock, or KW.share.add() by hand) gets
 // a join link, /?join=<room>. A joiner's browser opens a WebRTC connection to
