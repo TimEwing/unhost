@@ -1,13 +1,14 @@
 # Running your own unhost
 
-What a host needs: a Linux server with nginx, Node 18+ and a domain name pointing at it. The page itself
-is static; two small services run next to it:
+Two machines are involved: your own computer builds the page (Node 24 + pnpm via corepack), and a
+Linux server serves it (nginx, Node 18+ for the two small services, a domain name pointing at it).
+The page itself is static; the services next to it are:
 
 - **Wisp proxy** (`unhost-wisp.service`): the guest machines' internet access (browsers cannot open TCP).
+  Hosting needs it too: the guest downloads Node and the Flok bundle through it. Joiners do not use it.
 - **Signaling** (`unhost-signal.service`): introduces a host's browser to its joiners for WebRTC. No jam
   traffic goes through it.
 
-The build runs on your own computer (Node 24 + pnpm via corepack) and is uploaded with rsync.
 
 ## Files
 
@@ -45,12 +46,13 @@ git init --bare -b unhost /srv/git/unhost.git && printf '#!/bin/sh\nexec git upd
 ## Deploying
 
 ```sh
-git clone https://unhost.tim.fish/unhost.git && cd unhost      # branch unhost
+git clone https://unhost.tim.fish/unhost.git && cd unhost      # branch unhost; a full clone (no --depth over plain HTTP)
 UNHOST_HOST=root@your.server NODE=/path/to/node24/bin deploy/deploy.sh
 ```
 
-`deploy.sh` builds the page against a pinned unkernel release (`KW_KERNEL_RELEASE`; the checkout must be
-the commit that release was cut from, or carry the same kwemu ABI), extracts `index.html` from Nitro's
+`deploy.sh` builds the page against a pinned unkernel release (`KW_KERNEL_RELEASE`, default
+`v0.2.0-261127-3b71fa5`, which branch `unhost` is based on; a different release needs a checkout with
+the same kwemu ABI), extracts `index.html` from Nitro's
 output, builds the Flok bundle if missing, refuses to upload an output without a page or distro images,
 rsyncs to `/var/www/unhost`, tests and reloads nginx, and restarts signaling when `server.mjs` changed.
 
