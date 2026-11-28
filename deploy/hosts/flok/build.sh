@@ -10,12 +10,14 @@
 #    at run time, so the same bundle works at "/" too.
 # 2. Each target's iframe (src=/frames/<target>) gets the same prefix, else
 #    Hydra and Strudel never load and nothing evaluates.
+# 3. Strudel's prebake also loads the full Dirt-Samples library, and saw/sqr/tri/sin
+#    alias the waveforms (Flok 1.3.0's Strudel predates those names).
 #
 # Needs Node and npm (any recent version: the packages are plain JavaScript).
 set -euo pipefail
 cd "$(dirname "$0")"
 FLOK_WEB=1.3.0            # 1.3.1 depends on an unpublished @flok-editor/server-middleware@1.3.1
-VERSION="$FLOK_WEB-unhost2"  # bump the suffix when the patch changes (and FLOK_VERSION in flok.sh)
+VERSION="$FLOK_WEB-unhost3"  # bump the suffix when the patch changes (and FLOK_VERSION in flok.sh)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -57,6 +59,27 @@ for (const f of fs.readdirSync(dir).filter((f) => f.endsWith(".js"))) {
 }
 if (framesPatched !== 1) throw new Error(`patched ${framesPatched} target iframes, expected 1 (update frameNeedle)`);
 console.log("target iframe patch: ok");
+
+// Strudel's default sounds. Flok 1.3.0 bundles an older Strudel: it prebakes a trimmed Dirt-Samples
+// and names its waveforms only triangle/square/sawtooth/sine. Add the full Dirt-Samples library and
+// the short names newer Strudel (strudel.cc, nudel) accepts. (Newer built-ins such as the sbd synth
+// kick need a newer Strudel, i.e. Flok built from source.)
+const bakeNeedle = 'return Promise.all([d(`${e}/tidal-drum-machines.json`)';
+const aliasNeedle = "try{await Promise.all([$(),D(),I()])}";
+let baked = 0;
+for (const f of fs.readdirSync(dir).filter((f) => /^strudel-.*\.js$/.test(f))) {
+	const p = path.join(dir, f);
+	let s = fs.readFileSync(p, "utf8");
+	if (!s.includes(bakeNeedle)) continue;
+	if (s.split(bakeNeedle).length !== 2 || s.split(aliasNeedle).length !== 2) throw new Error(`${f}: prebake needles not unique`);
+	s = s.replace(bakeNeedle, 'return Promise.all([d("github:tidalcycles/dirt-samples"),d(`${e}/tidal-drum-machines.json`)');
+	// allSettled: a sample map that fails to download must not skip the aliases (Flok only warned anyway)
+	s = s.replace(aliasNeedle, "try{await Promise.allSettled([$(),D(),I()]);const m=globalThis.soundMap,v=m&&m.get&&m.get();if(v)for(const[a,b]of[[\"saw\",\"sawtooth\"],[\"sqr\",\"square\"],[\"tri\",\"triangle\"],[\"sin\",\"sine\"]])if(v[b]&&!v[a])m.setKey(a,v[b])}");
+	fs.writeFileSync(p, s);
+	baked++;
+}
+if (baked !== 1) throw new Error(`patched ${baked} Strudel prebakes, expected 1 (update bakeNeedle)`);
+console.log("strudel sounds patch: ok");
 EOF
 
 mkdir -p out

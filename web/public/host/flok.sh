@@ -6,7 +6,7 @@
 # install, plus a router basename so it works under /vm/<id>/<port>/) from
 # $BASE/flok/, and runs it under Node (the kw shim installs Node on first
 # use). Everything stays on this machine's disk, so the next start is fast.
-FLOK_VERSION=1.3.0-unhost2
+FLOK_VERSION=1.3.0-unhost3
 FLOK_PORT=3000
 dir="$HOME/.unhost/flok"
 up() { curl -fso /dev/null "http://127.0.0.1:$FLOK_PORT/" 2>/dev/null || wget -qO /dev/null "http://127.0.0.1:$FLOK_PORT/" 2>/dev/null; }
