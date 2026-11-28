@@ -1,3 +1,24 @@
+# unhost
+
+**A fork of [unkernel](https://github.com/pithings/unkernel) whose browser-tab Linux machines can host
+servers that other people join with a link.** Live at **https://unhost.tim.fish**.
+
+- **Host a Flok jam:** open https://unhost.tim.fish/?host=flok (or type `host flok` in the page's
+  terminal), wait for the join link, send it. Keep the tab open; the jam lives in it.
+- **Join:** open the link. Your browser connects straight to the host's browser over WebRTC and shows
+  Flok; no Linux boots on your side and no server of ours carries the jam.
+- **More options:** `host` lists them; `host share PORT NAME` shares any server you start in the guest.
+  A new option is a recipe file, `web/public/host/<name>.sh`, plus a line in `web/public/host/index.txt`.
+- **Run your own copy:** `git clone https://unhost.tim.fish/unhost.git` (or this GitHub repo, branch
+  `unhost`), then follow [deploy/README.md](deploy/README.md).
+
+How it works: `web/src/unhost/` (the `host` command's page side, WebRTC hosting and joining, a byte
+stream over data channels), `web/public/host/` (the guest's `host` command and recipes),
+`deploy/` (nginx, the Wisp proxy, the signaling server, the Flok bundle build). The rest of this file
+is upstream's README.
+
+---
+
 <h1 align="center"><img alt="unkernel" src="assets/logo-wordmark.svg" width="400"></h1>
 
 **A real Linux kernel, compiled to WebAssembly. It boots to a shell in less than a second.**

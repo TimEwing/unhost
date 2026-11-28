@@ -13,8 +13,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="unkernel">
 <meta name="color-scheme" content="dark">
-<title>unkernel</title>
-<meta name="description" content="A real Linux kernel, compiled to WebAssembly. It boots to a shell in less than a second.">
+<title>unhost</title>
+<link rel="alternate" type="text/plain" href="/llms.txt" title="unhost: how to host a jam (plain text)">
+<meta name="description" content="A Linux machine in a browser tab that can host servers others join by link: open /?host=flok to host a Flok live-coding jam. Plain-text guide: /llms.txt">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="unkernel">
 <meta property="og:title" content="unkernel: real Linux, in your browser">
@@ -218,7 +219,10 @@
 	</div>
 </div>
 
-<noscript><div class="fixed inset-0 z-50 grid place-items-center bg-bg p-6 text-center"><div class="max-w-[420px]"><h1 class="mb-1.5 text-lg font-semibold">JavaScript is required</h1><p class="text-[13.5px] text-muted">This page boots a Linux kernel compiled to WebAssembly, which needs JavaScript. Enable it for this site and reload.</p></div></div></noscript>
+<noscript><div class="fixed inset-0 z-50 grid place-items-center bg-bg p-6 text-center"><div class="max-w-[460px]"><h1 class="mb-1.5 text-lg font-semibold">JavaScript is required</h1><p class="text-[13.5px] text-muted">This page boots a Linux kernel compiled to WebAssembly, which needs JavaScript. Enable it for this site and reload.</p>
+<p class="mt-3 text-[13.5px] text-muted">unhost: a Linux machine in your browser tab that can host a server others join with a link.
+To host a Flok live-coding jam, open <a href="/?host=flok">/?host=flok</a> (or type <code>host flok</code> in the terminal), wait for the join link it prints, and send it to the others; keep the tab open.
+To join, open the link you were sent. Full guide, including running your own copy: <a href="/llms.txt">/llms.txt</a>. Source: <a href="/unhost.git">git clone https://unhost.tim.fish/unhost.git</a>.</p></div></div></noscript>
 
 <script type="module" src="/src/main.tsx"></script>
 </body>

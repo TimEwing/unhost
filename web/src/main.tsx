@@ -27,6 +27,14 @@ if (back) {
 	await new Promise(() => {});
 }
 
+// unhost: /?join=<room> joins a session hosted in another browser; no kernel boots here (unhost/join.ts).
+const joinRoom = new URLSearchParams(location.search).get("join");
+if (joinRoom) {
+	const { runJoin } = await import("./unhost/join.ts");
+	await runJoin(joinRoom);
+	await new Promise(() => {});
+}
+
 // A macOS window has round bottom corners, which the Dock runs into
 // (style.css, .mac-window); a fullscreen window covers the whole screen and
 // has none. An iPad reports Macintosh too, with touch points.

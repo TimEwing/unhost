@@ -1,0 +1,39 @@
+# unhost
+
+> unhost (https://unhost.tim.fish) is a Linux machine that runs entirely in a browser tab (a fork of unkernel: a real Linux kernel compiled to WebAssembly). From inside that tab you can host a server, such as a Flok live-coding jam, and send a link: people who open it connect straight to your browser over WebRTC. Nothing to install on either side, and no server of ours runs the jam.
+
+## Host a Flok jam (from any computer with a modern browser)
+
+1. Open https://unhost.tim.fish/?host=flok in Chrome, Edge, Firefox or Safari.
+   (Or open https://unhost.tim.fish/ and type `host flok` in its terminal: the link does exactly that.)
+2. Wait for the terminal to print "Hosting flok from this browser tab" and a join link
+   (https://unhost.tim.fish/?join=...). The first time takes a few minutes (it downloads Node and Flok
+   into the machine's disk, which is kept in the browser); later starts take seconds.
+3. Send the join link to the others. Flok also opens for you in the page's Browser window.
+4. Keep the tab open: the jam lives in it. `host stop 3000` stops sharing.
+
+## Join a jam
+
+Open the join link (https://unhost.tim.fish/?join=...). No Linux boots on your side; your browser
+connects to the host's browser and shows Flok. Some strict networks block direct browser-to-browser
+connections (there is no relay); try another network if it says it cannot connect.
+
+## What else can be hosted
+
+In the terminal, `host` lists the options. `host share PORT NAME` shares any server you start
+yourself on PORT (e.g. `python3 -m http.server 8000 &` then `host share 8000 files`).
+Each option is a recipe file: https://unhost.tim.fish/host/index.txt lists them.
+
+## Run your own copy of the site
+
+- Source: `git clone https://unhost.tim.fish/unhost.git` (mirror: https://github.com/TimEwing/unhost, branch `unhost`).
+- deploy/README.md in the source explains hosting it: a static build plus a Wisp proxy and a small
+  signaling server behind nginx (deploy/deploy.sh does the build and upload).
+- To add a host option: add web/public/host/<name>.sh (a recipe that starts a server and ends with
+  `share PORT NAME`) and a line in web/public/host/index.txt, then deploy.
+
+## Limits
+
+- The host's tab must stay open; closing or reloading it ends the session.
+- Joined pages run in the unhost.tim.fish origin: open join links only from people you trust.
+- Peers see each other's IP addresses (direct WebRTC).

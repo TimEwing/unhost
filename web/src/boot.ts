@@ -37,6 +37,7 @@ import { showcaseFromUrl, waitPort } from "./launcher.ts";
 import { browserNet, browserNetSpec } from "./net.ts";
 import { openCommand } from "./open.ts";
 import { attachPreview, closePreview, openPreview, previewState, previewSupported, previewUrl } from "./preview.ts";
+import { HOST_NOTE, unhostAttach, unhostGuestReady, unhostKeepsRunning } from "./unhost/page.ts";
 import { isRunning, isStopped, ui$ } from "./store.ts";
 import { currentTerminal } from "./termtabs.ts";
 import { ScreenTail, clearSession, loadSession, saveSession, sessionCpus, sessionInfo, sessionMismatch, type SessionDevices, type SessionMeta } from "./session.ts";
@@ -428,6 +429,8 @@ export function start(): void {
 	// What the base booted (/run/kw-base: the image id, the upper layer), for the
 	// Environment rows, About and diagnostics.
 	void guestReady.then(showBase, () => {});
+	// unhost: the guest's `host` command, and ?host=<name> (unhost/page.ts).
+	void guestReady.then((vm) => unhostGuestReady(vm as unknown as Parameters<typeof unhostGuestReady>[0], ui), () => {});
 	KW.preview = { open: openPreview, close: closePreview, url: previewUrl };
 	// Paste, the key bar, the touch controls and the shortcuts act on the current window.
 	// The console minimizes itself once the system runs if nobody used it (autohide.ts); these count as use.
@@ -507,7 +510,8 @@ export function start(): void {
 	// which wterm opens on Ctrl/⌘-click) and how to open the app launcher.
 	const link = (url: string, text: string) => `\x1b]8;;${url}\x1b\\${text}\x1b]8;;\x1b\\`;
 	const notes = () => [`${SGR.dim}Source${SGR.off}  ${link(REPO, REPO.replace(/^https:\/\//, ""))}`,
-		`${SGR.dim}Apps${SGR.off}    ${cfg.coarse ? "tap the grid in the Dock" : `press ${SGR.bold}${APPLE ? "⌘ K" : `${CHORD}-O`}${SGR.off}`}`];
+		`${SGR.dim}Apps${SGR.off}    ${cfg.coarse ? "tap the grid in the Dock" : `press ${SGR.bold}${APPLE ? "⌘ K" : `${CHORD}-O`}${SGR.off}`}`,
+		`${SGR.dim}Host${SGR.off}    ${HOST_NOTE.replace("host flok", `${SGR.bold}host flok${SGR.off}`)}`];
 	// Pip, glimmer's seed and the logo (assets/logo.svg), left of the summary
 	// and the notes; left out where the lines would wrap.
 	const PIP_W = PIP.width + 2; // with the gap before the text
@@ -515,7 +519,7 @@ export function start(): void {
 	const intro = () => {
 		const lines = [summary().replace(/\r\n$/, ""), ...notes()];
 		if (term.cols < PIP_W + Math.max(...lines.map(visible)) + 1) return lines.join("\r\n") + "\r\n";
-		return ["", ...lines].map((s, i) => `${PIP[i]}  ${s}`).join("\r\n") + "\r\n";
+		return ["", ...lines].map((s, i) => `${PIP[i] ?? " ".repeat(PIP.width)}  ${s}`).join("\r\n") + "\r\n";
 	};
 	// The command line is shown only when it is not the default one.
 	const cmdlineNote = () => (cfg.cmdlineGiven ? `: ${SGR.dim}${cfg.cmdline}${SGR.off}` : "");
@@ -983,6 +987,8 @@ export function start(): void {
 		async suspend() {
 			// What KW.suspend() refuses for good (it says why when used by hand).
 			if (typeof indexedDB === "undefined") throw new AutoSuspendSkip("this browser has no IndexedDB to keep the session in");
+			const hosting = unhostKeepsRunning();
+			if (hosting) throw new AutoSuspendSkip(hosting);
 			if (smp && vm && vm.stats().cpus !== cfg.cpus) throw new AutoSuspendSkip(`the SMP kernel runs on ${vm.stats().cpus} of ${cfg.cpus} CPUs here`);
 			// Both at once: a hidden page may have only seconds to run.
 			const [kept, est] = await Promise.all([sessionInfo().catch(() => null), navigator.storage?.estimate?.().catch(() => undefined)]);
@@ -1756,6 +1762,7 @@ export function start(): void {
 		KW.vm = vm;
 		// The guest preview (preview.ts) relays /vm/<id>/<port>/ to vm.fetch().
 		attachPreview(vm);
+		unhostAttach(vm, ui); // unhost: sharing guest ports with other browsers (unhost/host.ts)
 		// Wayland apps (wayland.ts): wland's relay connects to vsock port 1023 when the guest's first Wayland app starts.
 		const stopWayland = attachWayland(vm, (l) => ui.hostLog(l));
 		KW.wayland = waylandApi;
@@ -1837,6 +1844,7 @@ export function start(): void {
 		clearInterval(quiet);
 		unquiet(); // it ended before the screen was restored
 		attachPreview(null); // previews now get 503
+		unhostAttach(null);
 		stopWayland?.();
 		stopTerminals(`the kernel stopped (${res.kind})`);
 		if (holdState) {

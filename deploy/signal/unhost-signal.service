@@ -1,0 +1,22 @@
+[Unit]
+Description=unhost signaling (WebRTC introductions for unhost.tim.fish join links)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=unhost
+Group=unhost
+WorkingDirectory=/opt/unhost/signal
+Environment=PORT=5002
+Environment=ORIGINS=https://unhost.tim.fish
+ExecStart=/usr/bin/node /opt/unhost/signal/server.mjs
+Restart=always
+RestartSec=2
+MemoryMax=200M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

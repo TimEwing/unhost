@@ -25,9 +25,19 @@ const r = m.default({ req: {} });
 (await import("node:fs")).writeFileSync("public/index.html", await new Response(r.body).text());
 ')
 
+# Host recipes' bundles (web/public/host/<name>.sh fetch them from /host/<name>/): built here, not committed.
+mkdir -p web/.output/public/host/flok
+[ -n "$(ls deploy/hosts/flok/out/*.tgz 2>/dev/null)" ] || deploy/hosts/flok/build.sh
+cp deploy/hosts/flok/out/*.tgz web/.output/public/host/flok/
+
 # Never sync a broken output over the live root (rsync --delete).
 head -c 15 web/.output/public/index.html | grep -qi '^<!doctype html' || { echo "web/.output/public/index.html missing or not HTML; not deploying" >&2; exit 1; }
 [ -n "$(ls web/.output/public/distros/*.erofs 2>/dev/null)" ] || { echo "no distro images in the output; not deploying" >&2; exit 1; }
 rsync -a --delete web/.output/public/ "$HOST:$WEBROOT/"
 ssh "$HOST" "chmod -R a+rX '$WEBROOT' && nginx -t && systemctl reload nginx"
+# The signaling server (deploy/signal): copied and restarted when it changed.
+if ! ssh "$HOST" "cmp -s /opt/unhost/signal/server.mjs -" < deploy/signal/server.mjs; then
+	scp -q deploy/signal/server.mjs "$HOST:/opt/unhost/signal/server.mjs"
+	ssh "$HOST" "systemctl restart unhost-signal && systemctl is-active unhost-signal"
+fi
 echo "deployed $KW_KERNEL_RELEASE to $HOST:$WEBROOT"
