@@ -1,0 +1,10 @@
+{
+  "port_whitelist": [80, 443, 22, 9418],
+  "allow_udp_streams": false,
+  "allow_private_ips": false,
+  "allow_loopback_ips": false,
+  "stream_limit_per_host": 32,
+  "stream_limit_total": 256,
+  "parse_real_ip": true,
+  "parse_real_ip_from": ["127.0.0.1"]
+}

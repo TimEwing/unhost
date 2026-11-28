@@ -170,6 +170,7 @@
 import { DEFAULT_MEMORY_FALLBACK_MIB, autoMemoryMiB, glUrl, kernelSmpUrl, kernelUrl, vkShaderUrl, webCpuBlocker } from "./sdk.ts";
 import { distros as DISTROS } from "virtual:unkernel-kernel";
 import { autoSuspendDefault, parseAutoSuspend } from "./autosuspend.ts";
+import { isUpstreamOrigin } from "./net.ts";
 
 /** A distro image the page offers (virtual:unkernel-kernel). */
 export interface DistroEntry {
@@ -206,7 +207,7 @@ export const DEFAULT_ROUTES: Readonly<Record<string, string>> = Object.freeze({
 });
 
 /** The project's source, linked from About and the boot notes. */
-export const REPO = "https://github.com/pithings/unkernel";
+export const REPO = "https://github.com/TimEwing/unhost"; // unhost: the fork (upstream: github.com/pithings/unkernel)
 
 /** The data disk sizes Settings offers, in GiB; the first is the default (the template's size). */
 export const DATA_SIZES: readonly number[] = [4, 8, 16, 32, 64];
@@ -576,7 +577,9 @@ export function readConfig(search: string = location.search, saved: Record<strin
 		cmdlineGiven: !!append || !!root,
 		net: wispParam !== "0",
 		wisp: wisp?.length ? wisp : null,
-		routes: url.get("routes") === "0" ? null : { ...DEFAULT_ROUTES },
+		// unhost: the routes' mirror (mirror.unkernel.dev) answers only upstream's origins, and a
+		// refused fetch() is a 503 to the guest, not a fallback: elsewhere, plain HTTP goes over Wisp.
+		routes: url.get("routes") === "0" || !isUpstreamOrigin() ? null : { ...DEFAULT_ROUTES },
 		jit: params.get("jit") !== "0",
 		display: params.get("display") !== "0",
 		sound: params.get("sound") !== "0",

@@ -45,7 +45,8 @@ import { useRef, useState, type ReactNode } from "react";
 import { useOutsidePress, useTick } from "../hooks.ts";
 import { openSection } from "../sysapps.ts";
 import { KW } from "../kw.ts";
-import { DEFAULT_WISP_SERVERS, type KernelHandle } from "../sdk.ts";
+import { type KernelHandle } from "../sdk.ts";
+import { pageWispServers } from "../net.ts";
 import { INTERVAL, RING, useStats, type DfRow, type NetDev, type Point, type StatsState, type TopProc } from "../stats.ts";
 import { isRunning, isStarting, phase, useStore } from "../store.ts";
 import { capitalize, fmtBytes, fmtCount, fmtPct, fmtRate, fmtT, fmtUptime, plural } from "../format.ts";
@@ -380,7 +381,7 @@ function NetworkCard({ st }: { st: StatsState }) {
 	const devs = raw ? ifaces(raw.net) : [];
 	const dev = devs.find((x) => x.name === "eth0") ?? devs[0];
 	const oper = dev && raw ? raw.ifs[dev.name] : undefined;
-	const servers = cfg.wisp ?? [...DEFAULT_WISP_SERVERS];
+	const servers = cfg.wisp ?? pageWispServers();
 	const tot = devs.reduce((a, x) => ({ rx: a.rx + x.rx, tx: a.tx + x.tx }), { rx: 0, tx: 0 });
 	return (
 		<Card title="Network" icon={<NetIcon size={14} />} tone={TONE.net}

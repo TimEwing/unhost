@@ -32,7 +32,8 @@
 //   pushFiles() writes a batch of them into a directory with one exec, as a
 //   tar.
 
-import { DEFAULT_WISP_SERVERS, fetchOver, wispBackend, type ByteDuplex, type GuestConnect, type KernelHandle, type NetBackend } from "./sdk.ts";
+import { fetchOver, wispBackend, type ByteDuplex, type GuestConnect, type KernelHandle, type NetBackend } from "./sdk.ts";
+import { pageWispServers } from "./net.ts";
 
 const CACHE_NAME = "kw-files-v1";
 const MAX_REDIRECTS = 5;
@@ -165,7 +166,7 @@ export async function getFile(f: FileSpec, opts: {
 	}
 
 	const direct = opts.mirror ? f.mirror! : f.cors ? f.url : null;
-	const own = direct || opts.backend ? null : wispBackend(opts.servers?.length ? opts.servers : [...DEFAULT_WISP_SERVERS]);
+	const own = direct || opts.backend ? null : wispBackend(opts.servers?.length ? opts.servers : pageWispServers());
 	const backend = direct ? null : opts.backend ?? own;
 	try {
 		const res = backend ? await httpGet(backend, f.url, { signal: opts.signal })
@@ -240,7 +241,7 @@ export async function getFiles(files: readonly FileSpec[], opts: {
 	/** Bytes fetched so far, of all the files. */
 	onProgress?: (got: number) => void;
 }): Promise<void> {
-	const own = opts.backend ? null : wispBackend(opts.servers?.length ? opts.servers : [...DEFAULT_WISP_SERVERS]);
+	const own = opts.backend ? null : wispBackend(opts.servers?.length ? opts.servers : pageWispServers());
 	const backend = opts.backend ?? own!;
 	const stop = new AbortController();
 	const signal = opts.signal ? AbortSignal.any([opts.signal, stop.signal]) : stop.signal;

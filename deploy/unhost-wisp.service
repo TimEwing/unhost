@@ -1,0 +1,20 @@
+[Unit]
+Description=unhost Wisp proxy (guest networking for unhost.tim.fish)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=unhost
+Group=unhost
+WorkingDirectory=/opt/unhost/wisp
+ExecStart=/usr/bin/node /opt/unhost/wisp/node_modules/@mercuryworkshop/wisp-js/src/bin/server_cli.mjs --host 127.0.0.1 --port 5001 --logging WARN --config /opt/unhost/wisp/config.json
+Restart=always
+RestartSec=2
+MemoryMax=300M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
