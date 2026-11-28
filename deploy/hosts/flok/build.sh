@@ -4,16 +4,18 @@
 # packed as one .tgz. Output: deploy/hosts/flok/out/flok-web-<version>.tgz,
 # which deploy.sh publishes at /host/flok/ (it is not committed).
 #
-# Why the patch: the guest preview serves a guest port at /vm/<id>/<port>/,
-# and Flok's client router (react-router, created for "/") shows its 404 page
-# there. Its createBrowserRouter call gets a basename read from the location
-# at run time, so the same bundle works at "/" too.
+# Why the patches: the guest preview serves a guest port at /vm/<id>/<port>/.
+# 1. Flok's client router (react-router, created for "/") shows its 404 page
+#    there: its createBrowserRouter call gets a basename read from the location
+#    at run time, so the same bundle works at "/" too.
+# 2. Each target's iframe (src=/frames/<target>) gets the same prefix, else
+#    Hydra and Strudel never load and nothing evaluates.
 #
 # Needs Node and npm (any recent version: the packages are plain JavaScript).
 set -euo pipefail
 cd "$(dirname "$0")"
 FLOK_WEB=1.3.0            # 1.3.1 depends on an unpublished @flok-editor/server-middleware@1.3.1
-VERSION="$FLOK_WEB-unhost1"  # bump the suffix when the patch changes (and FLOK_VERSION in flok.sh)
+VERSION="$FLOK_WEB-unhost2"  # bump the suffix when the patch changes (and FLOK_VERSION in flok.sh)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -40,6 +42,21 @@ for (const f of files) {
 }
 if (patched !== 1) throw new Error(`patched ${patched} router calls in ${dir}, expected 1 (a new flok-web build? update the needle)`);
 console.log("router basename patch: ok");
+
+// Each web target (Hydra, Strudel, ...) runs in an iframe at /frames/<target>, a root path that
+// leaves /vm/<id>/<port>/ (nginx: 404, so nothing evaluated). Prefix it the same way.
+const frameNeedle = "src:`/frames/${n}`";
+let framesPatched = 0;
+for (const f of fs.readdirSync(dir).filter((f) => f.endsWith(".js"))) {
+	const p = path.join(dir, f);
+	const s = fs.readFileSync(p, "utf8");
+	const n = s.split(frameNeedle).length - 1;
+	if (!n) continue;
+	fs.writeFileSync(p, s.split(frameNeedle).join("src:`${(location.pathname.match(/^\\/vm\\/[\\w-]+\\/\\d+/)||[\"\"])[0]}/frames/${n}`"));
+	framesPatched += n;
+}
+if (framesPatched !== 1) throw new Error(`patched ${framesPatched} target iframes, expected 1 (update frameNeedle)`);
+console.log("target iframe patch: ok");
 EOF
 
 mkdir -p out

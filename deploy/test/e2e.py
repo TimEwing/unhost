@@ -13,6 +13,10 @@ Checks, each printed as PASS/FAIL with its time:
   eval       A evaluates a Hydra line (Ctrl+Enter); B's picture changes (Flok's /pubsub socket)
   strudel    A evaluates a Strudel pattern; requests the page's isolation headers blocked are listed
   share      the host shares a second server (host share 8000 hello); B gets a tab for it showing "hello"
+Test browsers are muted (--mute-audio): the Strudel check would otherwise play through the speakers.
+Known gap: "eval" judges Hydra by B's screenshot. Hydra's frame loads (its canvases exist) but headless
+Chrome's picture does not change, even in A, so it fails here; evaluation itself works (unmuted, A's
+Strudel pattern played through the speakers). Check Hydra by eye in a real browser.
 Limits: all three run on one machine, so NAT traversal (STUN) is not exercised; headless Chrome only.
 """
 import asyncio, base64, io, json, re, shutil, subprocess, sys, time
@@ -53,10 +57,10 @@ class Tab:
         r = await self.call("Runtime.evaluate", expression=expr, awaitPromise=True, returnByValue=True)
         res = r.get("result", {})
         return None if "exceptionDetails" in res else res.get("result", {}).get("value")
-    async def key(self, key, code, vk, ctrl=False):
-        mods = 2 if ctrl else 0
-        for t in ("keyDown", "keyUp"):
-            await self.call("Input.dispatchKeyEvent", type=t, key=key, code=code, windowsVirtualKeyCode=vk, modifiers=mods)
+    async def key(self, key, code, vk, ctrl=False, mods=None):
+        mods = (2 if ctrl else 0) if mods is None else mods  # 1 alt, 2 ctrl, 4 meta, 8 shift
+        for t in ("rawKeyDown", "keyUp"):
+            await self.call("Input.dispatchKeyEvent", type=t, key=key, code=code, windowsVirtualKeyCode=vk, nativeVirtualKeyCode=vk, modifiers=mods)
     async def click(self, x, y):
         for t in ("mousePressed", "mouseReleased"):
             await self.call("Input.dispatchMouseEvent", type=t, x=x, y=y, button="left", clickCount=1)
@@ -71,7 +75,7 @@ async def open_browser(sess, procs, port, name, url):
     profile = f"{SCRATCH}/e2e-{name}"
     shutil.rmtree(profile, ignore_errors=True)
     procs.append(subprocess.Popen(["google-chrome", "--headless=new", f"--remote-debugging-port={port}", f"--user-data-dir={profile}",
-        "--window-size=1400,900", "--no-first-run", "--no-default-browser-check", "--autoplay-policy=no-user-gesture-required", "about:blank"],
+        "--window-size=1400,900", "--no-first-run", "--no-default-browser-check", "--autoplay-policy=no-user-gesture-required", "--mute-audio", "about:blank"],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
     for _ in range(100):
         try:
@@ -97,14 +101,24 @@ async def wait(pred, timeout, every=2):
 async def editor_box(tab, index):
     return await tab.ev(f"(()=>{{const f={FR}.getBoundingClientRect(); const e=[...{FR}.contentDocument.querySelectorAll('.cm-content')][{index}]; if(!e) return null; const r=e.getBoundingClientRect(); return [f.left+r.left+40, f.top+r.top+12]}})()")
 
-async def type_and_eval(tab, index, code):
+EVAL_KEYS = [("ctrl+enter", 2), ("shift+enter", 8), ("alt+enter", 1)]
+
+async def type_and_eval(tab, index, code, evaluated=None):
+    """Type code into pane `index` and evaluate it; returns the key combination that worked (or the first, unchecked)."""
     box = await editor_box(tab, index)
-    if not box: return False
+    if not box: return None
     await tab.click(*box)
     await tab.key("a", "KeyA", 65, ctrl=True)
     await tab.call("Input.insertText", text=code)
-    await tab.key("Enter", "Enter", 13, ctrl=True)
-    return True
+    for name, mods in EVAL_KEYS:
+        await tab.click(*box)
+        await tab.key("Enter", "Enter", 13, mods=mods)
+        if evaluated is None: return name
+        if await wait(evaluated, 6, every=1): return name
+    return None
+
+# Flok runs each target (Hydra, Strudel) in its own iframe at <prefix>/frames/<target>: Hydra's canvas is in there.
+NESTED_CANVAS = "[...d.querySelectorAll('iframe')].some(f => { try { return f.contentDocument.querySelectorAll('canvas').length > 0; } catch (e) { return false; } })"
 
 def colorfulness(img, box):
     region = img.crop(box)
@@ -129,7 +143,9 @@ async def main():
             for t in (a, b):
                 info[t.name] = await wait(lambda t=t: t.frame("d.querySelectorAll('.cm-content').length >= 2 && {path: d.location.pathname, text: d.body.innerText.slice(0, 400)}"), 120, every=3)
                 await t.frame("[...d.querySelectorAll('button')].filter(x => /^close$/i.test(x.textContent.trim())).forEach(x => x.click()) || true")
-            same = info["A"] and info["B"] and info["A"]["path"] == info["B"]["path"]
+            # each joiner's preview has its own /vm/<id>/<port> prefix: compare what follows it
+            strip = lambda p: re.sub(r"^/vm/[\w-]+/\d+", "", p or "")
+            same = info["A"] and info["B"] and strip(info["A"]["path"]) == strip(info["B"]["path"])
             panes = all(info[k] and "strudel" in info[k]["text"].lower() and "hydra" in info[k]["text"].lower() for k in info)
             report("joined", bool(same and panes), f"A {info['A'] and info['A']['path']}  B {info['B'] and info['B']['path']}  strudel+hydra panes: {panes}")
 
@@ -144,19 +160,24 @@ async def main():
             await asyncio.sleep(1)
             fw = await b.ev(f"(()=>{{const r={FR}.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]}})()")
             before = colorfulness(await b.shot(), fw)
+            before_a = colorfulness(await a.shot(), fw)
+            gl = await a.frame("(() => { const c = document.createElement('canvas'); const g = c.getContext('webgl2') || c.getContext('webgl'); return {webgl: !!g, renderer: g && g.getParameter(g.RENDERER), canvases: d.querySelectorAll('canvas').length}; })()")
             hydra_index = await a.frame("[...d.querySelectorAll('.cm-editor')].findIndex(e => /hydra/i.test(e.closest('[class]')?.parentElement?.innerText || ''))")
-            ok = await type_and_eval(a, 1 if hydra_index in (None, -1) else hydra_index, "osc(30, 0.1, 1.4).kaleid(5).out()")
+            ok = await type_and_eval(a, 1 if hydra_index in (None, -1) else hydra_index, "osc(30, 0.1, 1.4).kaleid(5).out()",
+                                     evaluated=lambda: a.frame(NESTED_CANVAS))
             after = before
             for _ in range(10):
                 await asyncio.sleep(1.5)
                 after = colorfulness(await b.shot(), fw)
                 if after > before * 1.5 + 5: break
-            report("eval", ok and after > before * 1.5 + 5, f"B's picture colorfulness {before:.0f} -> {after:.0f} after A evaluated Hydra")
+            after_a = colorfulness(await a.shot(), fw)
+            report("eval", bool(ok) and after > before * 1.5 + 5, f"key {ok}; colorfulness B {before:.0f} -> {after:.0f}, A {before_a:.0f} -> {after_a:.0f}; hydra pane index {hydra_index}; {gl}")
+            (await a.shot()).save(f"{SCRATCH}/e2e-A-after-eval.png"); (await b.shot()).save(f"{SCRATCH}/e2e-B-after-eval.png")
 
             a.blocked.clear()
             ok = await type_and_eval(a, 0, 's("bd sd hh sd")')
             await asyncio.sleep(8)
-            report("strudel", ok and not a.blocked, "no blocked requests" if not a.blocked else f"blocked: {sorted(set(a.blocked))[:5]}")
+            report("strudel", bool(ok) and not a.blocked, "no blocked requests" if not a.blocked else f"blocked: {sorted(set(a.blocked))[:5]}")
 
             start = ("cd /tmp && setsid node -e 'require(\"http\").createServer((q,r)=>r.end(\"hello from the host\")).listen(8000)' "
                      "> /tmp/hello.log 2>&1 < /dev/null & sleep 2; host share 8000 hello")
